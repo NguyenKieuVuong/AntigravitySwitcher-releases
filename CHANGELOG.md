@@ -1,0 +1,73 @@
+# Changelog — AntigravitySwitcher
+
+## [Version 0.3.0] - 2026-12-16: Tự động cập nhật trong ứng dụng (Auto-Updater) & sửa lỗi chuyển tài khoản Antigravity 2.x
+
+### Thay đổi
+
+- **Tự động cập nhật trong ứng dụng (In-App Auto-Updater):**
+  - Tự động kiểm tra bản phát hành mới từ kho công khai `NguyenKieuVuong/AntigravitySwitcher-releases` sau khi mở app 3 giây và định kỳ mỗi 6 giờ (kèm nút kiểm tra thủ công).
+  - Hiển thị nút cập nhật trên thanh tiêu đề (chấm trạng thái + số phiên bản mới) và banner nhắc nâng cấp (`UpdateModal` hỗ trợ Tiếng Việt / English và giao diện Dark / Light / Warm).
+  - Tải 1 chạm có thanh tiến trình trực tiếp (`%`, MB), tự động chọn đúng định dạng đang dùng (**MSI Installer** hoặc **Portable EXE**), kiểm chứng SHA-256 đối chiếu với `checksums.txt` và hỗ trợ nút **Cài đặt & Khởi động lại** (`msiexec /i` cho bản MSI hoặc tự thay thế & mở lại an toàn cho bản Portable EXE).
+- **Sửa lỗi chuyển tài khoản trên Antigravity Desktop 2.x (Unified Slot):**
+  - Xóa sạch và đồng bộ cả slot Legacy lẫn Unified (`~/.gemini/antigravity-unified-session`, `jetski-standalone-oauth-token-unified`, Windows Credential Manager Unified targets), đọc `writer_id` từ cả 2 slot và ghi chuẩn chuỗi `lastLoginIsGcpTos`.
+  - Dừng `language_server` với exit code `42` (`LanguageServerRestartExitCode`), xác nhận `ConfirmedEmail` sau khi respawn, fail-fast khi OAuth refresh token bị thu hồi (`unauthorized_client`) và đồng bộ `activeEmail` trực tiếp từ `GetUserStatus()`.
+- **Tách kho phát hành Zero-Code công khai:** Kho mã nguồn giữ **Private** (`NguyenKieuVuong/AntigravitySwitcher`), toàn bộ bản cài đặt và lịch sử thay đổi phát hành công khai tại `NguyenKieuVuong/AntigravitySwitcher-releases`.
+
+### Hướng dẫn cập nhật
+
+1. **Tải đúng bản Windows x64 tại [GitHub Releases `v0.3.0`](https://github.com/NguyenKieuVuong/AntigravitySwitcher-releases/releases/tag/v0.3.0):**
+   - **Bản cài đặt chuẩn (MSI):** `AntigravitySwitcher-setup-0.3.0.msi` — tự nâng cấp đè bản cũ và giữ nguyên lối tắt Start Menu & Desktop.
+   - **Bản chạy ngay (Portable):** `AntigravitySwitcher-0.3.0-windows-x64.exe` — thay thế file `.exe` cũ và chạy trực tiếp.
+2. **Kiểm tra SHA-256 trên PowerShell trước khi chạy:**
+   ```powershell
+   Get-FileHash .\AntigravitySwitcher-setup-0.3.0.msi -Algorithm SHA256
+   Get-FileHash .\AntigravitySwitcher-0.3.0-windows-x64.exe -Algorithm SHA256
+   ```
+3. **Từ bản `v0.3.0` trở đi:** Ứng dụng hỗ trợ tự kiểm tra, tải và nâng cấp trực tiếp ngay trong cửa sổ **Cập nhật** mà không cần tải thủ công.
+
+---
+
+## [Version 0.2.2] - 2026-12-16: Đánh thức cửa sổ tức thì, phục hồi System Tray & đóng gói phát hành 2 bản Windows
+
+### Thay đổi
+
+- **Đánh thức cửa sổ tức thì (Second-Instance Wakeup):** Bổ sung cơ chế Win32 Named Event IPC (`Local\AntigravitySwitcher_Wakeup_Event`) kết hợp `AllowSetForegroundWindow(ASFW_ANY)` và fallback mutex `Local\`, giúp khi mở lại `AntigravitySwitcher.exe` lúc app đang chạy ẩn ở System Tray thì cửa sổ chính lập tức hiện và focus thay vì thoát im lặng.
+- **Tự động phục hồi System Tray:** Xử lý sự kiện Windows `"TaskbarCreated"` trong `tray_windows.go` (`EnsureVisible()`), tự khôi phục biểu tượng khay hệ thống khi `explorer.exe` khởi động lại.
+- **Đóng gói phát hành 2 bản Windows x64 & kiểm tra toàn vẹn:**
+  - Thêm cờ `--version` / `-v` trong CLI và chuẩn hóa metadata PE (`wails.json`, `VERSION`, `internal/core/version`).
+  - Phát hành đồng thời 2 bản: **Portable EXE** (`AntigravitySwitcher-0.2.2-windows-x64.exe`) chạy ngay và **MSI Installer** (`AntigravitySwitcher-setup-0.2.2.msi`) đóng gói bằng WiX v5 kèm `checksums.txt` (SHA-256).
+- **Tổng hợp tính năng nền tảng có sẵn trong bản phát hành đầu tiên:**
+  - Quản lý đa tài khoản Google cho Antigravity IDE (OAuth, scan Chrome / import DB 9Router), lưu trữ bảo mật cục bộ bằng Windows DPAPI.
+  - Theo dõi quota theo thời gian thực cho 2 nhóm chính (`Gemini Models` và `Claude and GPT models`), đếm ngược thời gian reset và nhận diện chính xác trạng thái `LOCKED` / `WARNING`.
+  - AutoSwitch failover 0-delay khi chạm ngưỡng/hết quota (bao gồm các thông báo `"AI Credit overages"`, `"quota will refresh"`, `"baseline quota"`), hỗ trợ **Tier Affinity** (`ULTRA > PRO >= activeTier > FREE`), **Standby Wait** (`WAITING`) và tiếp tục luồng hoạt động trong 5 phút.
+  - Đồng bộ live `IDEVersion` và phát hiện `language_server` qua daemon `hub_<port>.json` của Antigravity `2.37.0`.
+  - Giao diện React/TS nhúng font Google Sans offline và icon 3D tùy chỉnh.
+
+### Hướng dẫn cập nhật
+
+1. **Chọn bản phù hợp cho Windows x64:**
+   - **Cài đặt chuẩn (khuyến nghị cho máy dùng lâu dài):** Tải `AntigravitySwitcher-setup-0.2.2.msi`, đối chiếu SHA-256 với `checksums.txt`, đóng AntigravitySwitcher nếu đang chạy rồi mở file `.msi` để cài vào `C:\Program Files\AntigravitySwitcher` (tự tạo shortcut Start Menu & Desktop và hỗ trợ cài đè nâng cấp tự động).
+   - **Chạy ngay không cần cài (Portable):** Tải `AntigravitySwitcher-0.2.2-windows-x64.exe`, đối chiếu SHA-256 với `checksums.txt` rồi nhấp đúp để chạy trực tiếp.
+2. **Kiểm tra SHA-256 trên PowerShell trước khi chạy:**
+   ```powershell
+   Get-FileHash .\AntigravitySwitcher-setup-0.2.2.msi -Algorithm SHA256
+   Get-FileHash .\AntigravitySwitcher-0.2.2-windows-x64.exe -Algorithm SHA256
+   ```
+3. **Yêu cầu & dữ liệu khi sang máy mới:** Máy đích chạy Windows 10/11 64-bit có sẵn **WebView2 Runtime** và Antigravity IDE. Dữ liệu tài khoản lưu tại `%LOCALAPPDATA%\AntigravitySwitcher` được mã hóa bằng **Windows DPAPI** gắn theo máy/user Windows, nên sang máy khác cần đăng nhập OAuth hoặc import lại tài khoản.
+
+---
+
+## [Version 0.2.1] - 2026-12-09: Đồng bộ Antigravity 2.37.0, cập nhật nhóm model & nhận diện lỗi quota mới
+
+### Thay đổi
+
+- Cập nhật `FallbackIDEVersion = "2.37.0"` và đồng bộ `IDEVersion` trực tiếp theo runtime từ `hub_<port>.json` (`lsVersion`) khi IDE tự cập nhật nền.
+- Phân tích mô tả động `Models within this group: ...` từ `retrieveUserQuotaSummary` vào `PoolSummary.ModelsHint` để hiển thị danh sách model trực tiếp trên thẻ tài khoản (`AccountCard.tsx`).
+- Nhận diện nhóm bị khóa trên tài khoản `FREE` (`claude-opus-5-5-disabled`, `claude-sonnet-5-5-disabled`) để hiển thị `[LOCKED]` thay vì `--`, đồng thời mở rộng `IsPaidOnlyModel` cho các model trả phí (`Neon`, `Carbon`, `Argon`, `Orchestrator`, Claude/3p).
+- Bổ sung nhận diện các thông báo cạn quota mới (`"AI Credit overages"`, `"quota will refresh"`, `"baseline quota"`) để AutoSwitch chuyển tài khoản tức thì.
+- Hợp nhất taxonomy quota (`PoolGemini`, `PoolClaudeGPT`), tự làm sạch dữ liệu cache cũ (`SanitizeQuotaMatrix`), hỗ trợ Thread Continuation cửa sổ 5 phút, đếm ngược trực tiếp mỗi giây và tích hợp bộ font Google Sans offline cùng icon 3D mới.
+
+### Hướng dẫn cập nhật
+
+1. Đóng phiên bản `AntigravitySwitcher.exe` cũ nếu đang chạy trong System Tray.
+2. Thay thế bằng file thực thi bản mới hoặc nâng cấp lên phiên bản `v0.2.2` trở lên theo hướng dẫn phát hành mới nhất.
